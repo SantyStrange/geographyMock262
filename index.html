@@ -1,0 +1,1070 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>GeoRevisionQuiz</title>
+<style>
+    :root {
+        --bg-color: #121212;
+        --surface-color: #1e1e1e;
+        --primary-cyan: #00e5ff;
+        --primary-blue: #2979ff;
+        --text-primary: #ffffff;
+        --text-secondary: #b3b3b3;
+        --border-color: #333333;
+        
+        --color-not-visited: #9e9e9e;
+        --color-not-answered: #f44336;
+        --color-answered: #4caf50;
+        --color-marked: #9c27b0;
+    }
+    
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    
+    /* 100dvh prevents mobile browser URL bars from hiding the bottom elements */
+    body { background-color: var(--bg-color); color: var(--text-primary); height: 100vh; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+    
+    /* Views */
+    .view { display: none; flex-direction: column; height: 100%; overflow: hidden; }
+    .view.active { display: flex; }
+    
+    /* Landing Page */
+    .landing-container { max-width: 800px; margin: auto; padding: 40px 20px; text-align: center; overflow-y: auto; }
+    .landing-container h1 { color: var(--primary-cyan); font-size: 2rem; margin-bottom: 20px; }
+    .instructions { background: var(--surface-color); border: 1px solid var(--border-color); border-radius: 10px; padding: 25px; text-align: left; margin-bottom: 30px; line-height: 1.6; }
+    .instructions h3 { color: var(--primary-cyan); margin-bottom: 15px; }
+    .instructions ul { margin-left: 20px; }
+    .start-btn { background: var(--primary-blue); color: #fff; border: none; padding: 15px 30px; font-size: 1.2rem; font-weight: bold; border-radius: 5px; cursor: pointer; transition: 0.2s; text-transform: uppercase; }
+    .start-btn:hover { background: #1565c0; transform: scale(1.05); }
+
+    /* Header */
+    .header { background-color: var(--surface-color); border-bottom: 2px solid var(--primary-cyan); padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; z-index: 50; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+    .header h1 { font-size: 1.2rem; font-weight: 600; color: var(--primary-cyan); }
+    .timer-container { font-size: 1.2rem; font-weight: bold; background: #2a2a2a; padding: 5px 15px; border-radius: 5px; border: 1px solid var(--primary-blue); }
+    
+    /* Mobile Top Bar (Toggle Palette & Submit) */
+    .mobile-top-bar { display: none; width: 100%; flex-shrink: 0; z-index: 40; border-bottom: 1px solid var(--border-color); }
+    .mobile-top-bar button { flex: 1; padding: 12px; border: none; font-weight: bold; font-size: 0.95rem; cursor: pointer; text-transform: uppercase; }
+    .btn-toggle-top { background: #2a2a2a; color: var(--primary-cyan); border-right: 1px solid var(--border-color) !important; }
+    .btn-submit-top { background: var(--color-answered); color: #fff; }
+
+    /* Main Layout */
+    .main-container { display: flex; flex: 1; overflow: hidden; position: relative; }
+    
+    /* Quiz Left Panel */
+    .quiz-left-panel { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    
+    /* Question Scrolling Area */
+    .question-scroll-area { flex: 1; overflow-y: auto; padding: 20px; padding-bottom: 40px; }
+    .q-header { display: flex; justify-content: space-between; margin-bottom: 20px; font-weight: bold; font-size: 1.1rem; color: var(--primary-cyan); border-bottom: 1px solid var(--border-color); padding-bottom: 10px; }
+    .question-text { font-size: 1.1rem; line-height: 1.6; margin-bottom: 15px; }
+    .question-tamil { font-size: 1.1rem; line-height: 1.6; color: var(--primary-cyan); margin-bottom: 25px; }
+    
+    .options-list { display: flex; flex-direction: column; gap: 12px; }
+    .option-label { display: flex; align-items: center; padding: 12px 15px; background: #2a2a2a; border: 1px solid var(--border-color); border-radius: 8px; cursor: pointer; transition: 0.2s; }
+    .option-label:hover { border-color: var(--primary-cyan); background: #333; }
+    .option-label input { margin-right: 15px; transform: scale(1.2); accent-color: var(--primary-cyan); }
+    
+    /* Pinned Action Buttons Footer */
+    .action-buttons { flex-shrink: 0; display: flex; flex-wrap: wrap; gap: 10px; padding: 15px 20px; background: var(--surface-color); border-top: 1px solid var(--border-color); z-index: 10; box-shadow: 0 -4px 10px rgba(0,0,0,0.3); }
+    .btn { padding: 10px 15px; border: none; border-radius: 5px; font-weight: bold; cursor: pointer; transition: 0.2s; color: #fff; text-transform: uppercase; font-size: 0.85rem; display: flex; justify-content: center; align-items: center; text-align: center; }
+    .btn-prev { background: #424242; }
+    .btn-prev:hover { background: #616161; }
+    .btn-clear { background: #f44336; }
+    .btn-clear:hover { background: #d32f2f; }
+    .btn-mark { background: var(--color-marked); }
+    .btn-mark:hover { background: #7b1fa2; }
+    .btn-save { background: var(--primary-blue); margin-left: auto; }
+    .btn-save:hover { background: #1565c0; }
+
+    /* Palette Section */
+    .palette-section { width: 320px; background: var(--surface-color); border-left: 1px solid var(--border-color); display: flex; flex-direction: column; transition: transform 0.3s ease; flex-shrink: 0; }
+    .palette-header { padding: 15px; border-bottom: 1px solid var(--border-color); font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+    .palette-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; padding: 15px; overflow-y: auto; }
+    .q-bubble { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 5px; cursor: pointer; font-weight: bold; font-size: 0.9rem; color: #fff; background: var(--color-not-visited); border: 2px solid transparent; }
+    .q-bubble.active { border-color: var(--primary-cyan); transform: scale(1.1); box-shadow: 0 0 8px var(--primary-cyan); }
+    
+    .status-0 { background: var(--color-not-visited); color: #000; } 
+    .status-1 { background: var(--color-not-answered); } 
+    .status-2 { background: var(--color-answered); } 
+    .status-3 { background: var(--color-marked); } 
+    .status-4 { background: var(--color-marked); position: relative; } 
+    .status-4::after { content: ''; position: absolute; bottom: 2px; right: 2px; width: 8px; height: 8px; background: var(--color-answered); border-radius: 50%; border: 1px solid #fff; }
+
+    .legend { padding: 15px; font-size: 0.8rem; border-top: 1px solid var(--border-color); display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .legend-item { display: flex; align-items: center; gap: 5px; }
+    .legend-box { width: 15px; height: 15px; border-radius: 3px; }
+    .btn-submit-desktop { background: var(--color-answered); width: 100%; padding: 12px; }
+
+    /* Custom Modals (No native alerts) */
+    .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 2000; justify-content: center; align-items: center; padding: 20px; }
+    .modal-content { background: var(--surface-color); padding: 30px; border-radius: 10px; width: 100%; max-width: 500px; border: 1px solid var(--border-color); text-align: center; box-shadow: 0 5px 15px rgba(0,0,0,0.5); }
+    .modal-content h2 { color: var(--primary-cyan); margin-bottom: 20px; }
+    .modal-actions { display: flex; justify-content: center; gap: 15px; margin-top: 25px; }
+    
+    /* Results View */
+    .results-container { max-width: 900px; margin: auto; padding: 40px 20px; text-align: center; overflow-y: auto; width: 100%; }
+    .result-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin: 30px 0; }
+    .stat-box { background: #2a2a2a; padding: 20px; border-radius: 8px; border-bottom: 4px solid #666; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .stat-box.st-score { border-color: var(--primary-cyan); grid-column: span 2; }
+    .stat-box.st-correct { border-color: var(--color-answered); }
+    .stat-box.st-wrong { border-color: var(--color-not-answered); }
+    .stat-box h3 { font-size: 2.5rem; margin-bottom: 5px; }
+    .stat-box.st-score h3 { font-size: 3.5rem; color: var(--primary-cyan); }
+    
+    /* Tabbed Review Section */
+    #detailed-review-section { display: none; margin-top: 40px; }
+    .review-tabs { display: flex; gap: 10px; margin-bottom: 20px; justify-content: center; flex-wrap: wrap; }
+    .tab-btn { background: #2a2a2a; border: 1px solid var(--border-color); color: var(--text-secondary); padding: 12px 15px; border-radius: 5px; cursor: pointer; font-weight: bold; flex: 1; min-width: 110px; text-align: center; transition: 0.2s; }
+    .tab-btn:hover { background: #333; }
+    .tab-btn.active { color: #fff; border-bottom: 3px solid; }
+    .tab-btn[data-tab="correct"].active { border-color: var(--color-answered); background: rgba(76, 175, 80, 0.1); }
+    .tab-btn[data-tab="wrong"].active { border-color: var(--color-not-answered); background: rgba(244, 67, 54, 0.1); }
+    .tab-btn[data-tab="unattempted"].active { border-color: var(--color-not-visited); background: rgba(158, 158, 158, 0.1); }
+    
+    .tab-content { display: none; text-align: left; }
+    .tab-content.active { display: block; }
+    
+    .review-item { padding: 20px; background: #2a2a2a; margin-bottom: 15px; border-radius: 8px; border-left: 5px solid var(--border-color); }
+    .review-item.correct { border-left-color: var(--color-answered); }
+    .review-item.wrong { border-left-color: var(--color-not-answered); }
+    .review-item.unattempted { border-left-color: var(--color-not-visited); }
+    
+    .answer-tag { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 0.85rem; font-weight: bold; margin-top: 10px; }
+    .tag-correct { background: rgba(76, 175, 80, 0.2); color: #81c784; border: 1px solid #4caf50; }
+    .tag-wrong { background: rgba(244, 67, 54, 0.2); color: #e57373; border: 1px solid #f44336; }
+    .tag-unattempted { background: rgba(158, 158, 158, 0.2); color: #e0e0e0; border: 1px solid #9e9e9e; }
+    
+    .explanation-box { margin-top: 12px; padding: 12px; background: #1e1e1e; border-radius: 5px; border-left: 3px solid var(--primary-cyan); font-size: 0.95rem; line-height: 1.5; color: #ddd; }
+
+    /* MOBILE SPECIFIC OVERRIDES */
+    @media (max-width: 768px) {
+        .mobile-top-bar { display: flex; }
+        .palette-section { position: absolute; top: 0; right: 0; height: 100%; transform: translateX(100%); z-index: 100; box-shadow: -5px 0 15px rgba(0,0,0,0.5); }
+        .palette-section.open { transform: translateX(0); }
+        
+        .result-grid { grid-template-columns: 1fr; }
+        .stat-box.st-score { grid-column: span 1; }
+        
+        .action-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            padding: 10px;
+            padding-bottom: max(10px, env(safe-area-inset-bottom));
+        }
+        .btn-save { grid-column: span 2; margin-left: 0; padding: 15px; font-size: 1.1rem; order: 1; }
+        .btn-mark { order: 2; padding: 12px; }
+        .btn-clear { order: 3; padding: 12px; }
+        .btn-prev { grid-column: span 2; order: 4; padding: 12px; }
+    }
+</style>
+</head>
+<body>
+
+<!-- VIEW 1: Landing Page -->
+<div id="view-landing" class="view active">
+    <div class="landing-container">
+        <h1>Geography Master</h1>
+        <div class="instructions">
+            <h3>📝 Instructions:</h3>
+            <ul>
+                <li><strong>Total Questions:</strong> 50 (Bilingual: English & Tamil).</li>
+                <li><strong>Time Allotted:</strong> 15 Minutes.</li>
+                <li><strong>Marking Scheme:</strong> +1 mark for correct answers, <strong>-0.33 marks</strong> for incorrect answers.</li>
+                <li>Questions are shuffled automatically for every attempt.</li>
+                <li>Use the Question Palette to navigate. You can Mark questions for review.</li>
+                <li>Ensure you have a stable connection. Do not refresh the page during the exam.</li>
+            </ul>
+        </div>
+        <button class="start-btn" onclick="startQuiz()">I am ready to begin</button>
+    </div>
+</div>
+
+<!-- VIEW 2: Main Quiz -->
+<div id="view-quiz" class="view">
+    
+    <div class="header">
+        <h1>Geo Revision Quiz</h1>
+        <div class="timer-container" id="timer">15:00</div>
+    </div>
+
+    <!-- Mobile Explicit Top Bar -->
+    <div class="mobile-top-bar">
+        <button class="btn-toggle-top" onclick="togglePalette()">☰ Question Palette</button>
+        <button class="btn-submit-top" onclick="showSubmitConfirm()">Submit Exam</button>
+    </div>
+
+    <div class="main-container">
+        
+        <!-- Question Panel (Scrollable content + Fixed Footer) -->
+        <div class="quiz-left-panel">
+            
+            <div class="question-scroll-area">
+                <div class="q-header">
+                    <span id="q-no">Question 1</span>
+                    <span style="color: var(--text-secondary); font-size: 0.9rem;">Negative Marks: -0.33</span>
+                </div>
+                
+                <div class="question-text" id="q-text-en">Loading...</div>
+                <div class="question-tamil" id="q-text-ta">ஏற்றுகிறது...</div>
+                
+                <div class="options-list" id="options-container"></div>
+            </div>
+            
+            <!-- Fixed Action Buttons Footer -->
+            <div class="action-buttons">
+                <button class="btn btn-save" onclick="saveAndNext()">Save & Next ►</button>
+                <button class="btn btn-mark" onclick="markAndNext()">Mark & Next</button>
+                <button class="btn btn-clear" onclick="clearResponse()">Clear</button>
+                <button class="btn btn-prev" onclick="prevQuestion()">◄ Previous</button>
+            </div>
+            
+        </div>
+        
+        <!-- Collapsible Palette -->
+        <div class="palette-section" id="palette">
+            <div class="palette-header">
+                <span>Question Palette</span>
+                <button onclick="togglePalette()" class="btn btn-prev" style="padding: 5px; display: none;" id="close-palette-btn">X</button>
+            </div>
+            <div class="palette-grid" id="palette-grid"></div>
+            <div class="legend">
+                <div class="legend-item"><div class="legend-box status-2"></div> Answered</div>
+                <div class="legend-item"><div class="legend-box status-1"></div> Not Answered</div>
+                <div class="legend-item"><div class="legend-box status-0"></div> Not Visited</div>
+                <div class="legend-item"><div class="legend-box status-3"></div> Marked</div>
+                <div class="legend-item"><div class="legend-box status-4"></div> Ans & Marked</div>
+            </div>
+            <div style="padding: 15px;">
+                <button class="btn btn-submit btn-submit-desktop" onclick="showSubmitConfirm()">SUBMIT EXAM</button>
+            </div>
+        </div>
+        
+    </div>
+</div>
+
+<!-- Custom Confirmation Modal -->
+<div class="modal-overlay" id="confirm-modal">
+    <div class="modal-content">
+        <h2>Submit Exam?</h2>
+        <p>Are you sure you want to submit? You will not be able to change your answers.</p>
+        <p id="unanswered-warning" style="color: var(--color-not-answered); margin-top: 10px; font-weight: bold; display: none;"></p>
+        <div class="modal-actions">
+            <button class="btn btn-prev" onclick="closeSubmitConfirm()">No, Go Back</button>
+            <button class="btn btn-submit" style="width: auto; margin-top: 0; padding: 10px 20px;" onclick="submitExam()">Yes, Submit</button>
+        </div>
+    </div>
+</div>
+
+<!-- VIEW 3: Results & Review -->
+<div id="view-results" class="view">
+    <div class="results-container">
+        <h1 style="color: var(--primary-cyan); font-size: 2.2rem; margin-bottom: 20px;">Exam Submitted Successfully</h1>
+        
+        <div class="result-grid">
+            <div class="stat-box st-score">
+                <div>Final Score</div>
+                <h3 id="res-score">0.00</h3>
+                <div style="color: var(--text-secondary); font-size: 0.9rem;">(Out of 50)</div>
+            </div>
+            <div class="stat-box st-correct">
+                <h3 id="res-correct">0</h3>
+                <div>Correct</div>
+            </div>
+            <div class="stat-box st-wrong">
+                <h3 id="res-wrong">0</h3>
+                <div>Incorrect</div>
+            </div>
+        </div>
+        
+        <p style="font-size: 1.1rem; color: var(--text-secondary); margin-bottom: 25px;">Unattempted Questions: <strong id="res-unattempted" style="color: #fff;">0</strong></p>
+        
+        <div style="display: flex; gap: 15px; justify-content: center; flex-wrap: wrap;" id="post-exam-actions">
+            <button class="btn btn-save" onclick="showDetailedReview()">View Detailed Review</button>
+            <button class="btn btn-prev" onclick="location.reload()">Restart Quiz</button>
+        </div>
+        
+        <!-- 3-Section Tabbed Review -->
+        <div id="detailed-review-section">
+            <h2 style="margin-bottom: 20px; border-bottom: 1px solid var(--border-color); padding-bottom: 10px;">Test Review</h2>
+            
+            <div class="review-tabs">
+                <button class="tab-btn" data-tab="correct" onclick="switchTab('correct')">Correct (<span id="tab-count-correct">0</span>)</button>
+                <button class="tab-btn" data-tab="wrong" onclick="switchTab('wrong')">Incorrect (<span id="tab-count-wrong">0</span>)</button>
+                <button class="tab-btn" data-tab="unattempted" onclick="switchTab('unattempted')">Unattempted (<span id="tab-count-unattempted">0</span>)</button>
+            </div>
+            
+            <div id="review-content-correct" class="tab-content"></div>
+            <div id="review-content-wrong" class="tab-content"></div>
+            <div id="review-content-unattempted" class="tab-content"></div>
+        </div>
+        
+    </div>
+</div>
+
+<script>
+const baseQuizData = [
+    // ================= 1. ATMOSPHERE (Q1 - Q4 Standard + Q46 Statement) =================
+    // Block 1 (0, 1, 2, 3)
+    // 1 (a: 0)
+    {
+        qE: "What is the standard lapse rate of temperature decrease in the troposphere per kilometre of altitude?",
+        qT: "அடிவளிமண்டலத்தில் ஒவ்வொரு கிலோமீட்டர் உயரத்திற்கும் வெப்பநிலை குறையும் நிலையான வீதம் என்ன?",
+        oE: ["6.5°C per km", "4.5°C per km", "8.5°C per km", "10°C per km"],
+        oT: ["கிலோமீட்டருக்கு 6.5°C", "கிலோமீட்டருக்கு 4.5°C", "கிலோமீட்டருக்கு 8.5°C", "கிலோமீட்டருக்கு 10°C"],
+        a: 0,
+        exp: "The standard lapse rate in the troposphere is a 1°C decrease per 165 metres, or 6.5°C decrease per 1 km."
+    },
+    // 2 (a: 1)
+    {
+        qE: "Which heat transfer mechanism in the atmosphere refers to the horizontal transfer of heat due to the movement of air, such as the Loo winds?",
+        qT: "லூ காற்று போன்ற காற்றின் இயக்கத்தால் வெப்பம் கிடைமட்டமாகப் பரிமாறப்படும் வளிமண்டல வெப்பப் பரிமாற்ற முறை எது?",
+        oE: ["Conduction", "Advection", "Convection", "Radiation"],
+        oT: ["வெப்பக் கடத்தல்", "கிடைமட்ட வெப்பப் பரிமாற்றம்", "வெப்பச் சலனம்", "வெப்பக் கதிர்வீச்சு"],
+        a: 1,
+        exp: "Advection is the horizontal transfer of heat due to air movement; Loo and advection fog are results of advection."
+    },
+    // 3 (a: 2)
+    {
+        qE: "In the Earth's Heat Budget, what percentage of incoming solar radiation is absorbed directly by the Earth's surface?",
+        qT: "பூமியின் வெப்ப வரவு செலவுத் திட்டத்தில், வரும் சூரியக் கதிர்வீச்சில் எத்தனை சதவீதம் பூமியின் மேற்பரப்பால் நேரடியாக உறிஞ்சப்படுகிறது?",
+        oE: ["14%", "35%", "51%", "65%"],
+        oT: ["14%", "35%", "51%", "65%"],
+        a: 2,
+        exp: "Out of 100% incoming solar radiation, 35% is reflected back to space, 14% is absorbed by the atmosphere, and 51% is absorbed by the Earth's surface."
+    },
+    // 4 (a: 3)
+    {
+        qE: "What is the imaginary boundary located 100 kilometres above sea level that separates Earth's atmosphere from outer space called?",
+        qT: "கடல் மட்டத்திலிருந்து 100 கிலோமீட்டர் உயரத்தில் பூமியின் வளிமண்டலத்தை விண்வெளியிலிருந்து பிரிக்கும் கற்பனை எல்லை எவ்வாறு அழைக்கப்படுகிறது?",
+        oE: ["Tropopause", "Stratopause", "Mesopause", "Karman Line"],
+        oT: ["ட்ரோபோபாஸ்", "ஸ்ட்ராடோபாஸ்", "மீசோபாஸ்", "கார்மன் கோடு"],
+        a: 3,
+        exp: "The Karman line is an imaginary boundary at 100 km (about 62 miles) above sea level separating Earth's atmosphere from outer space."
+    },
+
+    // ================= 2. EARTH'S INTERIOR & PLATE TECTONICS (Q5 - Q8 Standard + Q47 Statement) =================
+    // Block 2 (2, 0, 3, 1)
+    // 5 (a: 2)
+    {
+        qE: "Which discontinuity separates the Earth's Inner Mantle from the Upper Core?",
+        qT: "பூமியின் உட்கவசத்தை மேல் கருவிலிருந்து பிரிக்கும் இடைவெளி எது?",
+        oE: ["Conrad Discontinuity", "Moho Discontinuity", "Gutenberg Discontinuity", "Lehmann Discontinuity"],
+        oT: ["கான்ராட் இடைவெளி", "மோஹோ இடைவெளி", "குட்டன்பெர்க் இடைவெளி", "லெஹ்மன் இடைவெளி"],
+        a: 2,
+        exp: "Conrad separates Upper & Inner Crust, Moho separates Crust & Mantle, Repetti separates Upper & Inner Mantle, Gutenberg separates Mantle & Core, and Lehmann separates Outer & Inner Core."
+    },
+    // 6 (a: 0)
+    {
+        qE: "Who proposed the Convection Current Theory explaining that mantle convection currents reshape the Earth's surface?",
+        qT: "கவசத்தில் உள்ள வெப்பச் சலன நீரோட்டங்கள் பூமியின் மேற்பரப்பை மாற்றியமைக்கின்றன என்ற வெப்பச் சலன நீரோட்டக் கோட்பாட்டை முன்வைத்தவர் யார்?",
+        oE: ["Arthur Holmes", "McKenzie and Parker", "Alfred Wegener", "Harry Hess"],
+        oT: ["ஆர்தர் ஹோம்ஸ்", "மெக்கென்சி மற்றும் பார்க்கர்", "ஆல்ஃபிரட் வெஜினர்", "ஹாரி ஹெஸ்"],
+        a: 0,
+        exp: "Arthur Holmes gave the Convection Current Theory, while McKenzie and Parker gave the Theory of Plate Tectonics in 1967."
+    },
+    // 7 (a: 3)
+    {
+        qE: "What percentage of the Earth's total volume is occupied by the Mantle?",
+        qT: "பூமியின் மொத்த கன அளவில் கவசம் எத்தனை சதவீதத்தைப் பிடித்துள்ளது?",
+        oE: ["1%", "15%", "68%", "84%"],
+        oT: ["1%", "15%", "68%", "84%"],
+        a: 3,
+        exp: "By volume: Crust 1%, Mantle 84%, Core 15%. By mass: Crust 1%, Mantle 68%, Core 31%."
+    },
+    // 8 (a: 1)
+    {
+        qE: "Which type of earthquake is human-induced and occurs due to the construction of large water reservoirs?",
+        qT: "பெரிய நீர்த்தேக்கங்களைக் கட்டுவதால் மனிதனால் தூண்டப்பட்டு ஏற்படும் நிலநடுக்க வகை எது?",
+        oE: ["Collapse Earthquake", "Reservoir Induced Earthquake", "Tectonic Earthquake", "Explosion Earthquake"],
+        oT: ["சரிவு நிலநடுக்கம்", "நீர்த்தேக்கத் தூண்டப்பட்ட நிலநடுக்கம்", "புவித்தட்டு நிலநடுக்கம்", "வெடிப்பு நிலநடுக்கம்"],
+        a: 1,
+        exp: "Reservoir Induced Earthquakes are human-induced earthquakes caused by the construction of large reservoirs."
+    },
+
+    // ================= 3. HIMALAYAS (Q9 - Q12 Standard + Q48 Statement) =================
+    // Block 3 (1, 3, 0, 2)
+    // 9 (a: 1)
+    {
+        qE: "Which is the longest non-polar glacier in the world, located in Tajikistan?",
+        qT: "தஜிகிஸ்தானில் அமைந்துள்ள உலகின் மிக நீளமான துருவமற்ற பனியாறு எது?",
+        oE: ["Siachen Glacier", "Fedchenko Glacier", "Lambert Glacier", "Baltoro Glacier"],
+        oT: ["சியாச்சின் பனியாறு", "ஃபெட்சென்கோ பனியாறு", "லாம்பர்ட் பனியாறு", "பால்டோரோ பனியாறு"],
+        a: 1,
+        exp: "Fedchenko Glacier in Tajikistan is the longest non-polar glacier; Siachen is the 2nd longest non-polar glacier; Lambert Glacier in Antarctica is the longest overall."
+    },
+    // 10 (a: 3)
+    {
+        qE: "Which mountain range is the easternmost point of the Greater Himalayas, showing syntaxial bending?",
+        qT: "பெரிய இமயமலையின் கிழக்குக் கோடியாகவும் கூர்மையான வளைவைக் காட்டுவதுமான சிகரம் எது?",
+        oE: ["Nanga Parbat", "Mount Kamet", "Mount Makalu", "Namcha Barwa"],
+        oT: ["நங்க பர்வதம்", "காமெட் சிகரம்", "மக்காலு சிகரம்", "நம்சா பர்வா"],
+        a: 3,
+        exp: "Nanga Parbat (8,126 m) is the westernmost point and Namcha Barwa is the easternmost point of the Greater Himalayas."
+    },
+    // 11 (a: 0)
+    {
+        qE: "Between which two rivers do the Kumaon Himalayas extend?",
+        qT: "குமாவோன் இமயமலை எந்த இரு ஆறுகளுக்கு இடையே பரவியுள்ளது?",
+        oE: ["Sutlej and Kali", "Indus and Sutlej", "Kali and Teesta", "Teesta and Dihang"],
+        oT: ["சட்லஜ் மற்றும் காளி", "சிந்து மற்றும் சட்லஜ்", "காளி மற்றும் டீஸ்டா", "டீஸ்டா மற்றும் திஹாங்"],
+        a: 0,
+        exp: "Punjab Himalayas: Indus–Sutlej; Kumaon Himalayas: Sutlej–Kali; Nepal Himalayas: Kali–Teesta; Assam Himalayas: Teesta–Dihang."
+    },
+    // 12 (a: 2)
+    {
+        qE: "Through which mountain pass in Arunachal Pradesh does the Brahmaputra River enter India?",
+        qT: "அருணாச்சலப் பிரதேசத்தில் உள்ள எந்த மலைக் கணவாய் வழியாக பிரம்மபுத்திரா ஆறு இந்தியாவிற்குள் நுழைகிறது?",
+        oE: ["Shipki La Pass", "Bom Di La Pass", "Yangyap Pass", "Diphu Pass"],
+        oT: ["ஷிப்கி லா கணவாய்", "போம் டி லா கணவாய்", "யாங்யாப் கணவாய்", "திபு கணவாய்"],
+        a: 2,
+        exp: "The Brahmaputra enters India through Yangyap Pass in Arunachal Pradesh, while the Sutlej enters through Shipki La Pass in Himachal Pradesh."
+    },
+
+    // ================= 4. INDIA & ITS LOCATION (Q13 - Q16 Standard + Q49 Statement) =================
+    // Block 4 (3, 2, 1, 0)
+    // 13 (a: 3)
+    {
+        qE: "Which are the only three Indian state capitals situated north of the Tropic of Cancer among the eight states it passes through?",
+        qT: "கடக ரேகை கடந்து செல்லும் எட்டு மாநிலங்களில், கடக ரேகைக்கு வடக்கே அமைந்துள்ள மூன்று மாநிலத் தலைநகரங்கள் எவை?",
+        oE: ["Bhopal, Ranchi, and Gandhinagar", "Raipur, Kolkata, and Bhopal", "Ranchi, Agartala, and Kolkata", "Jaipur, Agartala, and Aizawl"],
+        oT: ["போபால், ராஞ்சி மற்றும் காந்திநகர்", "ராய்ப்பூர், கொல்கத்தா மற்றும் போபால்", "ராஞ்சி, அகர்தலா மற்றும் கொல்கத்தா", "ஜெய்ப்பூர், அகர்தலா மற்றும் ஐஸ்வால்"],
+        a: 3,
+        exp: "Jaipur (Rajasthan), Agartala (Tripura), and Aizawl (Mizoram) are the only capitals above the Tropic of Cancer among those states."
+    },
+    // 14 (a: 2)
+    {
+        qE: "At which district in Chhattisgarh do the Tropic of Cancer and the Indian Standard Time meridian intersect?",
+        qT: "சத்தீஸ்கரின் எந்த மாவட்டத்தில் கடக ரேகையும் இந்தியத் திட்ட நேர தீர்க்கரேகையும் சந்திக்கின்றன?",
+        oE: ["Bastar District", "Durg District", "Korea District", "Bilaspur District"],
+        oT: ["பஸ்தர் மாவட்டம்", "துர்க் மாவட்டம்", "கொரியா மாவட்டம்", "பிலாஸ்பூர் மாவட்டம்"],
+        a: 2,
+        exp: "The Tropic of Cancer meets IST (82°30' E) at Baikunthpur in Korea District of Chhattisgarh."
+    },
+    // 15 (a: 1)
+    {
+        qE: "Which treaty signed in 1816 established the boundary line between India and Nepal?",
+        qT: "1816-ஆம் ஆண்டு கையெழுத்தான எந்த ஒப்பந்தம் இந்தியாவிற்கும் நேபாளத்திற்கும் இடையிலான எல்லைக் கோட்டை நிர்ணயித்தது?",
+        oE: ["Shimla Agreement", "Treaty of Sugauli", "Radcliffe Award", "McMahon Accord"],
+        oT: ["சிம்லா ஒப்பந்தம்", "சுகௌலி ஒப்பந்தம்", "ராட்க்ளிஃப் தீர்ப்பு", "மக்மோகன் ஒப்பந்தம்"],
+        a: 1,
+        exp: "The Treaty of Sugauli (1816) established the boundary line between India and Nepal."
+    },
+    // 16 (a: 0)
+    {
+        qE: "According to the recalculated figures by the Survey of India and NHO, what is the total length of India's coastline?",
+        qT: "இந்திய நில அளவைத் துறை மற்றும் NHO மறுகணக்கீட்டின்படி இந்தியாவின் மொத்த கடற்கரையின் நீளம் எவ்வளவு?",
+        oE: ["11,098.81 km", "7,516.60 km", "15,106.70 km", "7,870.51 km"],
+        oT: ["11,098.81 கி.மீ", "7,516.60 கி.மீ", "15,106.70 கி.மீ", "7,870.51 கி.மீ"],
+        a: 0,
+        exp: "India's total coastline is now measured at 11,098.81 km (mainland: 7,870.51 km; island territories: 3,228.30 km)."
+    },
+
+    // ================= 5. LANDFORMS (Q17 - Q20 Standard + Q50 Statement) =================
+    // Block 5 (0, 2, 1, 3)
+    // 17 (a: 0)
+    {
+        qE: "Which glacial depositional landform is famously known as 'Basket of Egg Topography'?",
+        qT: "'முட்டைக் கூடை நிலத்தோற்றம்' என்று பிரபலமாக அழைக்கப்படும் பனியாற்றுப் படிவு நிலத்தோற்றம் எது?",
+        oE: ["Drumlins", "Eskers", "Moraines", "Cirques"],
+        oT: ["டிரம்லின்கள்", "எஸ்கர்கள்", "மொரைன்கள்", "சர்க்குகள்"],
+        a: 0,
+        exp: "Drumlins are oval-shaped glacial till deposits called 'Basket of Egg Topography'."
+    },
+    // 18 (a: 2)
+    {
+        qE: "What is a glacial valley into which seawater has entered called?",
+        qT: "பனியாற்றுப் பள்ளத்தாக்கிற்குள் கடல் நீர் புகுந்து உருவாகும் நிலத்தோற்றம் எவ்வாறு அழைக்கப்படுகிறது?",
+        oE: ["Tarn Lake", "Hanging Valley", "Fjord", "Outwash Plain"],
+        oT: ["டார்ன் ஏரி", "தொங்கும் பள்ளத்தாக்கு", "ஃபியோர்டு", "வெளிப்போக்குச் சமவெளி"],
+        a: 2,
+        exp: "A Fjord is formed when seawater enters a glacial valley, whereas a Tarn Lake forms when water fills a cirque."
+    },
+    // 19 (a: 1)
+    {
+        qE: "Which wind-formed sand dune is similar to a Barchan but has only one wing?",
+        qT: "பர்கான் மணல்மேட்டைப் போன்றது ஆனால் ஒரு இறக்கையை மட்டுமே கொண்ட காற்றால் உருவாகும் மணல்மேடு எது?",
+        oE: ["Parabolic dune", "Seif", "Loess", "Yardang"],
+        oT: ["பரவளைய மணல்மேடு", "செய்ப்", "லோயஸ்", "யார்டாங்"],
+        a: 1,
+        exp: "A Seif is similar to a Barchan but has only one wing."
+    },
+    // 20 (a: 3)
+    {
+        qE: "Which of the following is a depositional landform created by sea waves that connects an island to the mainland?",
+        qT: "கடல் அலைகளின் படிவுச் செயலால் ஒரு தீவை நிலப்பரப்புடன் இணைக்கும் நிலத்தோற்றம் எது?",
+        oE: ["Sea Stack", "Headland", "Sea Arch", "Tombolo"],
+        oT: ["கடல் தூண்", "முனை", "கடல் வளைவு", "டோம்போலோ"],
+        a: 3,
+        exp: "Beaches, bars, barriers, spits, and tombolos are depositional landforms created by sea waves."
+    },
+
+    // ================= 6. LATITUDE & LONGITUDE (Q21 - Q25 Standard) =================
+    // Block 6 (1, 0, 3, 2)
+    // 21 (a: 1)
+    {
+        qE: "On which date is the Earth farthest from the Sun, a position known as Aphelion?",
+        qT: "பூமி சூரியனிலிருந்து மிக அதிக தொலைவில் இருக்கும் 'அபீலியன்' நிலை எந்தத் தேதியில் நிகழ்கிறது?",
+        oE: ["3 January", "4 July", "21 June", "22 December"],
+        oT: ["ஜனவரி 3", "ஜூலை 4", "ஜூன் 21", "டிசம்பர் 22"],
+        a: 1,
+        exp: "Aphelion (152 million km) occurs on 4 July, while Perihelion (147 million km) occurs on 3 January."
+    },
+    // 22 (a: 0)
+    {
+        qE: "What is the geographical term for the space or part between two consecutive lines of longitude?",
+        qT: "இரண்டு அடுத்தடுத்த தீர்க்கரேகைகளுக்கு இடைப்பட்ட பகுதி எவ்வாறு அழைக்கப்படுகிறது?",
+        oE: ["Gore", "Syzygy", "Geodesy", "Perigee"],
+        oT: ["கோர்", "சிஸிஜி", "ஜியோடெசி", "பெரிஜி"],
+        a: 0,
+        exp: "The part between two longitudes is called a 'Gore', with maximum distance of 111.32 km at the Equator."
+    },
+    // 23 (a: 3)
+    {
+        qE: "Which country has the maximum number of time zones in the world at 13?",
+        qT: "13 நேர மண்டலங்களுடன் உலகிலேயே அதிக எண்ணிக்கையிலான நேர மண்டலங்களைக் கொண்ட நாடு எது?",
+        oE: ["Russia", "USA", "China", "France"],
+        oT: ["ரஷ்யா", "அமெரிக்கா", "சீனா", "பிரான்ஸ்"],
+        a: 3,
+        exp: "France has 13 time zones, Russia has 11, USA has 6, and India and China each have 1."
+    },
+    // 24 (a: 2)
+    {
+        qE: "What is the phenomenon called when two full moons occur within a single calendar month?",
+        qT: "ஒரே காலண்டர் மாதத்தில் இரண்டு முழு நிலவுகள் தோன்றும் நிகழ்வு எவ்வாறு அழைக்கப்படுகிறது?",
+        oE: ["Red Moon", "Super Moon", "Blue Moon", "Syzygy"],
+        oT: ["சிவப்பு நிலவு", "சூப்பர் மூன்", "நீல நிலவு", "சிஸிஜி"],
+        a: 2,
+        exp: "A Blue Moon occurs when there are two full moons within a single calendar month."
+    },
+
+    // Block 7 (3, 1, 2, 0) - 1 Lat/Long + 3 Peninsular Plateau
+    // 25 (a: 3)
+    {
+        qE: "What is the time gap between two consecutive high tides?",
+        qT: "இரண்டு அடுத்தடுத்த உயர் அலைகளுக்கு இடையிலான நேர இடைவெளி எவ்வளவு?",
+        oE: ["6 hours 12 minutes", "24 hours 50 minutes", "12 hours exactly", "12 hours 25 minutes"],
+        oT: ["6 மணி 12 நிமிடங்கள்", "24 மணி 50 நிமிடங்கள்", "சரியாக 12 மணி நேரம்", "12 மணி 25 நிமிடங்கள்"],
+        a: 3,
+        exp: "The time gap between two high tides (or two low tides) is 12 hours 25 minutes, and between one high and one low tide is 6 hours 12 minutes."
+    },
+
+    // ================= 7. PENINSULAR PLATEAU (Q26 - Q30 Standard) =================
+    // 26 (a: 1)
+    {
+        qE: "Which plateau in India is popularly known as the 'Ruhr of India' due to its rich mineral deposits?",
+        qT: "வளமான கனிமப் படிவுகள் காரணமாக 'இந்தியாவின் ரூர்' என்று பிரபலமாக அழைக்கப்படும் பீடபூமி எது?",
+        oE: ["Malwa Plateau", "Chotanagpur Plateau", "Bundelkhand Plateau", "Deccan Plateau"],
+        oT: ["மால்வா பீடபூமி", "சோட்டாநாக்பூர் பீடபூமி", "புந்தேல்கண்ட் பீடபூமி", "தக்காண பீடபூமி"],
+        a: 1,
+        exp: "The Chotanagpur Plateau is called the 'Ruhr of India', with Parasnath Hill (1,365 m) as its highest peak and Netarhat as its 'Queen'."
+    },
+    // 27 (a: 2)
+    {
+        qE: "What is the highest peak of the Vindhya Range, also known as Goodwill Peak?",
+        qT: "நல்லெண்ண சிகரம் என்றும் அழைக்கப்படும் விந்திய மலைத்தொடரின் மிக உயர்ந்த சிகரம் எது?",
+        oE: ["Guru Shikhar", "Dhupgarh", "Sadbhawna Shikhar", "Parasnath Hill"],
+        oT: ["குரு சிகார்", "தூப்கர்", "சத்பாவனா சிகார்", "பராஸ்நாத் குன்று"],
+        a: 2,
+        exp: "Sadbhawna Shikhar / Kalumar Peak (752 m) is the highest point of the Vindhya Range."
+    },
+    // 28 (a: 0)
+    {
+        qE: "Which hill station in the Satpura Range is known as the 'Queen of Satpura'?",
+        qT: "'சாத்புராவின் ராணி' என்று அழைக்கப்படும் சாத்புரா மலைத்தொடரின் மலைவாசஸ்தலம் எது?",
+        oE: ["Pachmarhi", "Mount Abu", "Netarhat", "Ooty"],
+        oT: ["பச்மாரி", "மவுண்ட் அபு", "நேதர்ஹாட்", "ஊட்டி"],
+        a: 0,
+        exp: "Pachmarhi in Madhya Pradesh is known as the Queen of Satpura; Dhupgarh (1,350 m) in Mahadeo Hills is the highest peak of Satpura."
+    },
+
+    // Block 8 (2, 3, 0, 1) - 2 Peninsular Plateau + 2 Peninsular Rivers
+    // 29 (a: 2)
+    {
+        qE: "Which is the highest peak of the Eastern Ghats at 1,690 metres?",
+        qT: "1,690 மீட்டர் உயரத்துடன் கிழக்குத் தொடர்ச்சி மலையின் மிக உயர்ந்த சிகரம் எது?",
+        oE: ["Mahendragiri", "Doddabetta", "Jindhagada", "Kalsubai"],
+        oT: ["மகேந்திரகிரி", "தொட்டபெட்டா", "ஜிந்தகடா", "கல்சுபாய்"],
+        a: 2,
+        exp: "Jindhagada (1,690 m) is the highest peak of the Eastern Ghats, followed by Mahendragiri (1,501 m) in Odisha."
+    },
+    // 30 (a: 3)
+    {
+        qE: "Which pass in the Western Ghats connects Mumbai to Pune?",
+        qT: "மேற்குத் தொடர்ச்சி மலையில் மும்பையை புனேவுடன் இணைக்கும் கணவாய் எது?",
+        oE: ["Thal Ghat", "Pal Ghat", "Goram Ghat", "Bhor Ghat"],
+        oT: ["தால் காட்", "பால் காட்", "கோரம் காட்", "போர் காட்"],
+        a: 3,
+        exp: "Bhor Ghat connects Mumbai to Pune, Thal Ghat connects Mumbai to Nasik, and Pal Ghat connects Coimbatore to Palakkad."
+    },
+
+    // ================= 8. PENINSULAR RIVERS (Q31 - Q35 Standard) =================
+    // 31 (a: 0)
+    {
+        qE: "Which river is formed by the confluence of the Sankh and South Koel rivers near Rourkela in Odisha?",
+        qT: "ஒடிசாவின் ரூர்கேலா அருகே சங் மற்றும் தென் கோயல் ஆறுகளின் சங்கமத்தால் உருவாகும் ஆறு எது?",
+        oE: ["Brahmani", "Baitarani", "Subarnarekha", "Mahanadi"],
+        oT: ["பிராமணி", "பைதரணி", "சுபர்ணரேகா", "மகாநதி"],
+        a: 0,
+        exp: "The Brahmani River is formed by the confluence of the Sankh and South Koel rivers near Rourkela, Odisha."
+    },
+    // 32 (a: 1)
+    {
+        qE: "Which river originates from Nandi Hills in Karnataka and is also known as 'Uttara Pinakini'?",
+        qT: "கர்நாடகாவின் நந்தி மலைகளில் உற்பத்தியாகி 'உத்தர பினாகினி' என்றும் அழைக்கப்படும் ஆறு எது?",
+        oE: ["Kaveri", "Pennar", "Krishna", "Vaigai"],
+        oT: ["காவிரி", "பெண்ணாறு", "கிருஷ்ணா", "வைகை"],
+        a: 1,
+        exp: "The Pennar River originates from Nandi Hills in Karnataka and is also called Uttara Pinakini."
+    },
+
+    // Block 9 (0, 3, 2, 1) - 3 Peninsular Rivers + 1 Plains & Islands
+    // 33 (a: 0)
+    {
+        qE: "Which west-flowing river of India crosses the Tropic of Cancer twice?",
+        qT: "கடக ரேகையை இருமுறை கடந்து செல்லும் இந்தியாவின் மேற்கு நோக்கிப் பாயும் ஆறு எது?",
+        oE: ["Mahi River", "Narmada River", "Tapi River", "Luni River"],
+        oT: ["மஹி ஆறு", "நர்மதா ஆறு", "தபதி ஆறு", "லூனி ஆறு"],
+        a: 0,
+        exp: "The Mahi River originates from the Vindhya mountains and crosses the Tropic of Cancer twice."
+    },
+    // 34 (a: 3)
+    {
+        qE: "On which river in Karnataka is Kunchikal Waterfalls, the highest waterfall in India, located?",
+        qT: "இந்தியாவின் மிக உயரமான நீர்வீழ்ச்சியான குஞ்சிக்கல் நீர்வீழ்ச்சி கர்நாடகாவின் எந்த ஆற்றில் அமைந்துள்ளது?",
+        oE: ["Sharavati River", "Kali River", "Kaveri River", "Varahi River"],
+        oT: ["சராவதி ஆறு", "காளி ஆறு", "காவிரி ஆறு", "வராஹி ஆறு"],
+        a: 3,
+        exp: "Kunchikal Waterfalls is on the Varahi River, while Jog Waterfalls is on the Sharavati River."
+    },
+    // 35 (a: 2)
+    {
+        qE: "Which river is known as the 'Lifeline of Goa', with Panaji located on its bank?",
+        qT: "பனாஜி நகரத்தைத் தனது கரையில் கொண்டுள்ள 'கோவாவின் உயிர்நாடி' என்று அழைக்கப்படும் ஆறு எது?",
+        oE: ["Zuari River", "Chapora River", "Mandovi River", "Periyar River"],
+        oT: ["சுவாரி ஆறு", "சப்போரா ஆறு", "மண்டோவி ஆறு", "பெரியார் ஆறு"],
+        a: 2,
+        exp: "The Mandovi River is known as the lifeline of Goa, while Periyar is the lifeline of Kerala."
+    },
+
+    // ================= 9. PLAINS & ISLANDS (Q36 - Q40 Standard) =================
+    // 36 (a: 1)
+    {
+        qE: "By what name are the coastal plains of West Bengal known?",
+        qT: "மேற்கு வங்காளத்தின் கடற்கரைச் சமவெளிகள் எந்தப் பெயரில் அழைக்கப்படுகின்றன?",
+        oE: ["Utkal Plains", "Baiga Coast", "Northern Circar", "Coromandel Coast"],
+        oT: ["உத்கல் சமவெளி", "பைகா கடற்கரை", "வட சர்க்கார்", "சோழமண்டலக் கடற்கரை"],
+        a: 1,
+        exp: "The coastal plains of West Bengal are called the Baiga Coast."
+    },
+
+    // Block 10 (1, 2, 0, 3) - 4 Plains & Islands
+    // 37 (a: 1)
+    {
+        qE: "Which is the largest island in the Lakshadweep group of islands?",
+        qT: "லட்சத்தீவுக் கூட்டத்தில் உள்ள மிகப்பெரிய தீவு எது?",
+        oE: ["Minicoy", "Andrott", "Kavaratti", "Pitti"],
+        oT: ["மினிக்காய்", "ஆண்ட்ரோட்", "கவரத்தி", "பிட்டி"],
+        a: 1,
+        exp: "Andrott is the largest island in Lakshadweep (36 islands total), and Minicoy is the 2nd largest."
+    },
+    // 38 (a: 2)
+    {
+        qE: "Which channel separates South Andaman from Little Andaman?",
+        qT: "தெற்கு அந்தமானைச் சிறிய அந்தமானிலிருந்து பிரிக்கும் நீர்ச்சந்தி எது?",
+        oE: ["Ten Degree Channel", "Coco Channel", "Duncan Passage", "Nine Degree Channel"],
+        oT: ["பத்து டிகிரி கால்வாய்", "கோகோ கால்வாய்", "டங்கன் கணவாய்", "ஒன்பது டிகிரி கால்வாய்"],
+        a: 2,
+        exp: "Duncan Passage separates South Andaman and Little Andaman; 10° Channel separates Little Andaman and Car Nicobar; Coco Channel separates A&N from Myanmar."
+    },
+    // 39 (a: 0)
+    {
+        qE: "What is the new name given to Ross Island in the Andaman and Nicobar Islands?",
+        qT: "அந்தமான் மற்றும் நிக்கோபார் தீவுகளில் உள்ள ராஸ் தீவிற்கு வழங்கப்பட்ட புதிய பெயர் என்ன?",
+        oE: ["Netaji Subhash Chandra Bose Island", "Shaheed Dweep", "Swaraj Dweep", "Sreevijaypuram"],
+        oT: ["நேதாஜி சுபாஷ் சந்திரபோஸ் தீவு", "ஷஹீத் தீவு", "ஸ்வராஜ் தீவு", "ஸ்ரீவிஜயபுரம்"],
+        a: 0,
+        exp: "Ross Island was renamed Netaji Subhash Chandra Bose Island, Neil Island as Shaheed Dweep, and Havelock Island as Swaraj Dweep."
+    },
+    // 40 (a: 3)
+    {
+        qE: "On which island off the west coast of India are the cities of Mumbai and Thane situated?",
+        qT: "இந்தியாவின் மேற்குக் கடற்கரையில் உள்ள எந்தத் தீவில் மும்பை மற்றும் தானே நகரங்கள் அமைந்துள்ளன?",
+        oE: ["Elephanta Island", "Alia Bet Island", "St. Mary's Island", "Salsette Island"],
+        oT: ["எலிபண்டா தீவு", "அலியா பெட் தீவு", "செயின்ட் மேரி தீவு", "சால்செட் தீவு"],
+        a: 3,
+        exp: "Mumbai and Thane are located on Salsette Island, making it one of the most populous islands in the world."
+    },
+
+    // ================= 10. ROCKS & VOLCANISM (Q41 - Q45 Standard) =================
+    // Block 11 (2, 0, 1, 3)
+    // 41 (a: 2)
+    {
+        qE: "Which extrusive igneous rock is so light and porous that it can float in water?",
+        qT: "நீரில் மிதக்கும் அளவிற்கு லேசான வெளிப்புறத் தீப்பாறை எது?",
+        oE: ["Granite", "Gabbro", "Pumice", "Basalt"],
+        oT: ["கிரானைட்", "காப்ரோ", "பியூமிஸ்", "பசால்ட்"],
+        a: 2,
+        exp: "Pumice is an extrusive igneous rock that floats in water."
+    },
+    // 42 (a: 0)
+    {
+        qE: "What is a lens-shaped plutonic igneous rock body formed at the anticlines and synclines of folded sedimentary rocks called?",
+        qT: "மடிப்புப் படிவுப் பாறைகளின் மேல்மடிப்பு மற்றும் கீழ்மடிப்புகளில் உருவாகும் லென்ஸ் வடிவத் தீப்பாறை அமைப்பு எது?",
+        oE: ["Phacolith", "Laccolith", "Lapolith", "Batholith"],
+        oT: ["ஃபாகோலித்", "லக்கோலித்", "லப்போலித்", "பாதோலித்"],
+        a: 0,
+        exp: "A Phacolith is lens-shaped at anticlines and synclines; Laccolith is dome-shaped; Lapolith is saucer-shaped; Sills are horizontal; Dykes are vertical."
+    },
+    // 43 (a: 1)
+    {
+        qE: "Which mineral constitutes half (50%) of the Earth's crust and is widely used in ceramics and glass making?",
+        qT: "பூமியின் மேலோட்டில் பாதியை (50%) உருவாக்கி பீங்கான் மற்றும் கண்ணாடித் தொழிலில் பரவலாகப் பயன்படும் கனிமம் எது?",
+        oE: ["Quartz", "Feldspar", "Pyroxene", "Mica"],
+        oT: ["குவார்ட்ஸ்", "ஃபெல்ட்ஸ்பார்", "பைராக்சீன்", "மைக்கா"],
+        a: 1,
+        exp: "Feldspar makes up 50% of the Earth's crust (Pyroxene 10%, Amphibole 7%, Mica 4%)."
+    },
+    // 44 (a: 3)
+    {
+        qE: "Which metamorphic rock is formed through the metamorphism of Sandstone?",
+        qT: "மணற்கல் உருமாற்றம் அடைவதன் மூலம் உருவாகும் உருமாறிய பாறை எது?",
+        oE: ["Marble", "Gneiss", "Slate", "Quartzite"],
+        oT: ["பளிங்கு", "நீஸ்", "சிலேட்", "குவார்ட்சைட்"],
+        a: 3,
+        exp: "Sandstone metamorphoses into Quartzite, Limestone into Marble, Granite into Gneiss, and Clay/Shale into Slate."
+    },
+
+    // Extra 1 Standard MCQ (a: 0)
+    // 45 (a: 0)
+    {
+        qE: "Which type of volcano is the most explosive and collapses on itself upon eruption?",
+        qT: "மிகவும் வெடிக்கும் தன்மை கொண்டதும் வெடிக்கும்போது தனக்குள்ளேயே இடிந்து விழுவதுமான எரிமலை வகை எது?",
+        oE: ["Caldera", "Shield Volcano", "Cinder Cone", "Flood Basalt"],
+        oT: ["கால்டெரா", "கேடய எரிமலை", "சிண்டர் கூம்பு", "வெள்ள பசால்ட்"],
+        a: 0,
+        exp: "Caldera is the most explosive type of volcano that collapses on itself."
+    },
+
+    // ================= 5 STATEMENT-BASED QUESTIONS (Q46 - Q50) =================
+    // 46 (a: 0 - Only 1) - Atmosphere
+    {
+        qE: "Consider the following statements:\n1. The Earth's surface heats up due to insolation, whereas the Earth's atmosphere heats up primarily due to terrestrial radiation.\n2. Nitrogen Dioxide is one of the primary greenhouse gases.",
+        qT: "பின்வரும் கூற்றுகளைக் கவனியுங்கள்:\n1. பூமியின் மேற்பரப்பு சூரியக் கதிர்வீச்சால் வெப்பமடைகிறது, ஆனால் பூமியின் வளிமண்டலம் முதன்மையாகப் புவிக் கதிர்வீச்சால் வெப்பமடைகிறது.\n2. நைட்ரஜன் டை ஆக்சைடு முதன்மைப் பசுமை இல்ல வாயுக்களில் ஒன்றாகும்.",
+        oE: ["Only 1", "Only 2", "Both 1 and 2", "Neither 1 nor 2"],
+        oT: ["1 மட்டும்", "2 மட்டும்", "1 மற்றும் 2 இரண்டும்", "1 மற்றும் 2 இரண்டும் இல்லை"],
+        a: 0,
+        exp: "Statement 1 is correct. Statement 2 is incorrect because Nitrous Oxide is a greenhouse gas, whereas Nitrogen Dioxide is NOT a greenhouse gas."
+    },
+    // 47 (a: 1 - Only 2) - Earth's Interior
+    {
+        qE: "Consider the following statements:\n1. The Continental Crust is thinner and denser than the Oceanic Crust.\n2. The Oceanic Crust is thin, denser, and made of basaltic rock.",
+        qT: "பின்வரும் கூற்றுகளைக் கவனியுங்கள்:\n1. கண்ட மேலோடு கடல் மேலோட்டை விட மெல்லியதாகவும் அடர்த்தியானதாகவும் உள்ளது.\n2. கடல் மேலோடு மெல்லியதாகவும் அடர்த்தியானதாகவும் பசால்ட் பாறையால் ஆனதாகவும் உள்ளது.",
+        oE: ["Only 1", "Only 2", "Both 1 and 2", "Neither 1 nor 2"],
+        oT: ["1 மட்டும்", "2 மட்டும்", "1 மற்றும் 2 இரண்டும்", "1 மற்றும் 2 இரண்டும் இல்லை"],
+        a: 1,
+        exp: "Statement 1 is incorrect because Continental Crust is thicker (30 km) and lighter (granitic). Statement 2 is correct."
+    },
+    // 48 (a: 2 - Both 1 and 2) - Himalayas
+    {
+        qE: "Consider the following statements:\n1. The Garo, Khasi, and Jaintia hills are part of the Peninsular Plateau and not part of the Himalayas.\n2. Karewa formations in the Kashmir Valley are composed of glacial and lacustrine deposits used to grow Zafran saffron.",
+        qT: "பின்வரும் கூற்றுகளைக் கவனியுங்கள்:\n1. காரோ, காசி மற்றும் ஜெயந்தியா குன்றுகள் தீபகற்ப பீடபூமியின் பகுதியாகும், இமயமலையின் பகுதி அல்ல.\n2. காஷ்மீர் பள்ளத்தாக்கில் உள்ள கரேவா படிவுகள் குங்குமப்பூ வளர்க்கப் பயன்படுகின்றன.",
+        oE: ["Only 1", "Only 2", "Both 1 and 2", "Neither 1 nor 2"],
+        oT: ["1 மட்டும்", "2 மட்டும்", "1 மற்றும் 2 இரண்டும்", "1 மற்றும் 2 இரண்டும் இல்லை"],
+        a: 2,
+        exp: "Both statements are correct."
+    },
+    // 49 (a: 3 - Neither 1 nor 2) - India & Its Location
+    {
+        qE: "Consider the following statements:\n1. India's territorial sea limit extends up to 200 nautical miles from the coast.\n2. The Exclusive Economic Zone extends up to 12 nautical miles from the coast.",
+        qT: "பின்வரும் கூற்றுகளைக் கவனியுங்கள்:\n1. இந்தியாவின் கடல் எல்லை கடற்கரையிலிருந்து 200 கடல் மைல்கள் வரை நீண்டுள்ளது.\n2. பிரத்யேகப் பொருளாதார மண்டலம் கடற்கரையிலிருந்து 12 கடல் மைல்கள் வரை நீண்டுள்ளது.",
+        oE: ["Only 1", "Only 2", "Both 1 and 2", "Neither 1 nor 2"],
+        oT: ["1 மட்டும்", "2 மட்டும்", "1 மற்றும் 2 இரண்டும்", "1 மற்றும் 2 இரண்டும் இல்லை"],
+        a: 3,
+        exp: "Both statements are incorrect because they are swapped: Territorial Sea is up to 12 nm, Contiguous Zone up to 24 nm, and EEZ up to 200 nm."
+    },
+    // 50 (a: 1 - Only 2) - Landforms
+    {
+        qE: "Consider the following statements:\n1. V-shaped valleys and plunge pools are formed during the old stage of a river.\n2. Ox-bow lakes, deltas, and floodplains are formed during the old stage of a river.",
+        qT: "பின்வரும் கூற்றுகளைக் கவனியுங்கள்:\n1. V-வடிவப் பள்ளத்தாக்குகள் மற்றும் நீர்வீழ்ச்சிக் குளங்கள் ஆற்றின் முதுமை நிலையில் உருவாகின்றன.\n2. குதிரைக் குளம்பு ஏரிகள், டெல்டாக்கள் மற்றும் வெள்ளச்சமவெளிகள் ஆற்றின் முதுமை நிலையில் உருவாகின்றன.",
+        oE: ["Only 1", "Only 2", "Both 1 and 2", "Neither 1 nor 2"],
+        oT: ["1 மட்டும்", "2 மட்டும்", "1 மற்றும் 2 இரண்டும்", "1 மற்றும் 2 இரண்டும் இல்லை"],
+        a: 1,
+        exp: "Statement 1 is incorrect because V-shaped valleys and plunge pools form in the youthful stage. Statement 2 is correct."
+    }
+];
+let quizData = [];
+let currentQ = 0;
+let answers = [];
+let status = []; // 0: Not Visited, 1: Not Answered, 2: Answered, 3: Marked, 4: Answered & Marked
+
+// Shuffle array algorithm
+function shuffleArray(array) {
+    let shuffled = array.slice();
+    for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled;
+}
+
+// Switch Views
+function switchView(viewId) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById(viewId).classList.add('active');
+}
+
+function startQuiz() {
+    quizData = shuffleArray(baseQuizData);
+    answers = new Array(50).fill(null);
+    status = new Array(50).fill(0);
+    
+    switchView('view-quiz');
+    
+    buildPalette();
+    loadQuestion(0);
+    startTimer();
+    
+    if(window.innerWidth <= 768) {
+        document.getElementById('close-palette-btn').style.display = 'block';
+    }
+}
+
+function buildPalette() {
+    const grid = document.getElementById('palette-grid');
+    grid.innerHTML = '';
+    for(let i=0; i<50; i++) {
+        let bubble = document.createElement('div');
+        bubble.className = 'q-bubble status-' + status[i];
+        bubble.innerText = (i+1);
+        bubble.id = 'pb-' + i;
+        bubble.onclick = () => jumpToQuestion(i);
+        grid.appendChild(bubble);
+    }
+}
+
+function syncAnswer() {
+    let selected = document.querySelector('input[name="opt"]:checked');
+    if(selected) {
+        answers[currentQ] = parseInt(selected.value);
+    } else {
+        answers[currentQ] = null;
+    }
+}
+
+function updatePaletteCSS() {
+    for(let i=0; i<50; i++) {
+        let bubble = document.getElementById('pb-' + i);
+        bubble.className = 'q-bubble status-' + status[i];
+        if(i === currentQ) bubble.classList.add('active');
+    }
+}
+
+function loadQuestion(index) {
+    if(status[currentQ] === 0) {
+        status[currentQ] = (answers[currentQ] !== null) ? 2 : 1;
+    }
+    
+    currentQ = index;
+    if(status[currentQ] === 0) status[currentQ] = 1;
+
+    document.getElementById('q-no').innerText = "Question " + (currentQ + 1);
+    
+    // Format statement questions with line breaks
+    let qTextEn = quizData[currentQ].qE.replace(/\n/g, "<br>");
+    let qTextTa = quizData[currentQ].qT.replace(/\n/g, "<br>");
+    
+    document.getElementById('q-text-en').innerHTML = qTextEn;
+    document.getElementById('q-text-ta').innerHTML = qTextTa;
+
+    let optHtml = '';
+    for(let i=0; i<4; i++) {
+        let checked = (answers[currentQ] === i) ? 'checked' : '';
+        optHtml += `
+            <label class="option-label">
+                <input type="radio" name="opt" value="${i}" ${checked} onchange="syncAnswer()">
+                <div>
+                    <div>${quizData[currentQ].oE[i]}</div>
+                    <div style="color: var(--text-secondary); font-size: 0.9rem; margin-top: 4px;">${quizData[currentQ].oT[i]}</div>
+                </div>
+            </label>
+        `;
+    }
+    document.getElementById('options-container').innerHTML = optHtml;
+    
+    // Clear scroll position to top of container when moving to a new question
+    document.querySelector('.question-scroll-area').scrollTop = 0;
+    
+    updatePaletteCSS();
+}
+
+function jumpToQuestion(i) {
+    syncAnswer();
+    loadQuestion(i);
+    if(window.innerWidth <= 768) togglePalette();
+}
+
+function saveAndNext() {
+    syncAnswer();
+    status[currentQ] = (answers[currentQ] !== null) ? 2 : 1;
+    if(currentQ < 49) loadQuestion(currentQ + 1);
+    else updatePaletteCSS();
+}
+
+function markAndNext() {
+    syncAnswer();
+    status[currentQ] = (answers[currentQ] !== null) ? 4 : 3;
+    if(currentQ < 49) loadQuestion(currentQ + 1);
+    else updatePaletteCSS();
+}
+
+function clearResponse() {
+    answers[currentQ] = null;
+    status[currentQ] = 1;
+    loadQuestion(currentQ);
+}
+
+function prevQuestion() {
+    syncAnswer();
+    if(currentQ > 0) loadQuestion(currentQ - 1);
+}
+
+function togglePalette() {
+    document.getElementById('palette').classList.toggle('open');
+}
+
+// Timer Logic
+let timeLimit = 15 * 60; // 15 mins
+let timerInterval;
+
+function startTimer() {
+    timerInterval = setInterval(() => {
+        timeLimit--;
+        let m = Math.floor(timeLimit / 60).toString().padStart(2, '0');
+        let s = (timeLimit % 60).toString().padStart(2, '0');
+        document.getElementById('timer').innerText = m + ':' + s;
+        if(timeLimit <= 0) {
+            clearInterval(timerInterval);
+            submitExam();
+        }
+    }, 1000);
+}
+
+// Custom Submit Modals
+function showSubmitConfirm() {
+    syncAnswer();
+    let unattempted = answers.filter(a => a === null).length;
+    let warningTxt = document.getElementById('unanswered-warning');
+    if(unattempted > 0) {
+        warningTxt.innerText = `You have ${unattempted} unattempted questions!`;
+        warningTxt.style.display = 'block';
+    } else {
+        warningTxt.style.display = 'none';
+    }
+    document.getElementById('confirm-modal').style.display = 'flex';
+}
+
+function closeSubmitConfirm() {
+    document.getElementById('confirm-modal').style.display = 'none';
+}
+
+function submitExam() {
+    clearInterval(timerInterval);
+    document.getElementById('confirm-modal').style.display = 'none';
+    syncAnswer();
+    
+    let correct = 0, wrong = 0, unattempted = 0;
+    
+    quizData.forEach((q, i) => {
+        if(answers[i] === null) unattempted++;
+        else if(answers[i] === q.a) correct++;
+        else wrong++;
+    });
+    
+    let score = correct - (wrong * 0.3333);
+    
+    document.getElementById('res-score').innerText = score.toFixed(2);
+    document.getElementById('res-correct').innerText = correct;
+    document.getElementById('res-wrong').innerText = wrong;
+    document.getElementById('res-unattempted').innerText = unattempted;
+    
+    switchView('view-results');
+}
+
+// Detailed Review with Tabs
+function showDetailedReview() {
+    let htmlCorrect = '';
+    let htmlWrong = '';
+    let htmlUnattempted = '';
+    
+    quizData.forEach((q, i) => {
+        let isAttempted = answers[i] !== null;
+        let isCorrect = isAttempted && answers[i] === q.a;
+        let cssClass = !isAttempted ? 'unattempted' : (isCorrect ? 'correct' : 'wrong');
+        
+        let chosenText = isAttempted ? q.oE[answers[i]] : "None";
+        let correctText = q.oE[q.a];
+        
+        let qText = q.qE.replace(/\n/g, "<br>");
+        let tagHtml = !isAttempted ? `<span class="answer-tag tag-unattempted">Unattempted</span>` : 
+                      isCorrect ? `<span class="answer-tag tag-correct">Correct (+1.0)</span>` : 
+                      `<span class="answer-tag tag-wrong">Incorrect (-0.33)</span>`;
+                      
+        let explanationText = q.exp || `The correct answer is ${correctText}.`;
+        
+        let itemHtml = `
+            <div class="review-item ${cssClass}">
+                <strong style="font-size: 1.1rem; color: #fff;">Q${i+1}: ${qText}</strong><br>
+                ${tagHtml}
+                <div style="margin-top: 15px; font-size: 0.95rem; display: grid; gap: 8px;">
+                    <div><span style="color: var(--text-secondary)">Your Answer:</span> <span style="color: ${!isAttempted ? '#9e9e9e' : isCorrect ? 'var(--color-answered)' : 'var(--color-not-answered)'}">${chosenText}</span></div>
+                    <div><span style="color: var(--text-secondary)">Correct Answer:</span> <span style="color: var(--color-answered); font-weight: bold;">${correctText}</span></div>
+                </div>
+                <div class="explanation-box">
+                    <strong style="color: var(--primary-cyan);">Explanation:</strong><br>
+                    ${explanationText}
+                </div>
+            </div>
+        `;
+        
+        if (!isAttempted) htmlUnattempted += itemHtml;
+        else if (isCorrect) htmlCorrect += itemHtml;
+        else htmlWrong += itemHtml;
+    });
+    
+    // Inject Content
+    document.getElementById('review-content-correct').innerHTML = htmlCorrect || "<div style='text-align:center; padding: 30px; color: var(--text-secondary);'>No correct answers recorded in this session.</div>";
+    document.getElementById('review-content-wrong').innerHTML = htmlWrong || "<div style='text-align:center; padding: 30px; color: var(--color-answered); font-weight: bold;'>Amazing job! You had no incorrect answers!</div>";
+    document.getElementById('review-content-unattempted').innerHTML = htmlUnattempted || "<div style='text-align:center; padding: 30px; color: var(--text-secondary);'>You attempted every single question. Great effort!</div>";
+    
+    // Setup Tab counts
+    document.getElementById('tab-count-correct').innerText = document.getElementById('res-correct').innerText;
+    document.getElementById('tab-count-wrong').innerText = document.getElementById('res-wrong').innerText;
+    document.getElementById('tab-count-unattempted').innerText = document.getElementById('res-unattempted').innerText;
+    
+    // Display Section
+    document.getElementById('post-exam-actions').style.display = 'none';
+    document.getElementById('detailed-review-section').style.display = 'block';
+    
+    // Default to the first tab that has data
+    if (htmlWrong) switchTab('wrong');
+    else if (htmlCorrect) switchTab('correct');
+    else switchTab('unattempted');
+}
+
+function switchTab(tabId) {
+    // Reset buttons and content visibility
+    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+    
+    // Activate chosen tab
+    document.querySelector(`.tab-btn[data-tab="${tabId}"]`).classList.add('active');
+    document.getElementById(`review-content-${tabId}`).classList.add('active');
+}
+</script>
+</body>
+</html>
+
+```
